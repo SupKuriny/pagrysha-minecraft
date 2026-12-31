@@ -1,0 +1,1 @@
+squaremap UI from https://github.com/jpenilla/squaremap at 878f88dbc6515358ad0e48cbce0ea2425830166a (MIT), with Pumpkin transport and accessibility adaptations. Leaflet 1.9.4 (BSD-2-Clause). Upstream addon notices are retained in the source bundle. No demo terrain or players.
