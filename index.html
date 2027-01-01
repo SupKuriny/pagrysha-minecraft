@@ -9,16 +9,10 @@
 /* Connection guide — open typography integrated with the forest. */
 .forest-join{padding-block:clamp(54px,8vw,108px);background-position:center 55%}.forest-join:before{background:linear-gradient(180deg,#10170f,rgba(16,23,15,.13) 20%,rgba(16,23,15,.2) 76%,#1b2117),linear-gradient(90deg,rgba(8,15,8,.78),rgba(8,15,8,.61) 49%,rgba(8,15,8,.28))}.forest-join .details{max-width:1120px;padding-block:0}.forest-join .details h2{font-size:clamp(37px,5vw,58px);letter-spacing:-.05em;line-height:1.04;font-weight:720;margin:0 0 42px;text-shadow:0 2px 14px #08100888}.forest-join .steps{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,4.6vw,65px);font-size:16px;line-height:1.65;color:#f0f3e7;counter-reset:none;text-shadow:0 2px 12px #080f06}.forest-join .steps li{padding:0;counter-increment:none}.forest-join .steps li:before{content:none}.forest-join .steps strong{font-size:clamp(18px,2vw,24px);font-weight:680;letter-spacing:-.025em;margin-bottom:10px;color:#fff}.forest-join .steps code{font-size:14px;color:#f1f3d9;font-weight:650;line-height:1.8}.join-rules{margin-top:42px;padding-top:24px;border-top:1px solid #e8efd339;max-width:100%;text-shadow:0 2px 11px #101510}.join-rules h3{margin:0 0 8px;font-size:17px;font-weight:650;letter-spacing:.005em;color:#e3edcc}.join-rules p{font-size:15px;line-height:1.65;color:#e6eadb;max-width:720px}@media(max-width:680px){.forest-join{padding:46px 0 42px;background-position:50% center}.forest-join:before{background:linear-gradient(180deg,#10170f,rgba(11,18,10,.64) 16%,rgba(11,18,10,.52) 77%,#1b2117)}.forest-join .details{width:auto;padding-inline:24px}.forest-join .details h2{margin-bottom:29px;font-size:36px}.forest-join .steps{grid-template-columns:1fr;gap:24px;font-size:15px}.forest-join .steps strong{font-size:20px;margin-bottom:3px}.join-rules{margin-top:30px;padding-top:19px}.join-rules p{font-size:14px}} 
 
-/* Copy action: pixel bamboo burst */
+/* Copy action: ballistic pixel bamboo burst */
 .bamboo-burst {position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:20}
-.bamboo-particle {position:absolute;width:var(--size);height:var(--size);pointer-events:none;opacity:0;animation:bamboo-flight var(--time) cubic-bezier(.15,.55,.3,1) var(--delay) both;transform-origin:center;will-change:transform,opacity;filter:drop-shadow(1px 2px 1px #0c190a88)}
+.bamboo-particle {position:absolute;width:var(--size);height:var(--size);pointer-events:none;opacity:1;transform-origin:center;will-change:transform,opacity;filter:drop-shadow(1px 2px 1px #0c190a88)}
 .bamboo-particle svg {display:block;width:100%;height:100%;shape-rendering:crispEdges}
-@keyframes bamboo-flight{
-  0% {transform:translate(-50%,-50%) rotate(var(--start)) scale(.48);opacity:0}
-  12% {opacity:1}
-  54% {transform:translate(calc(-50% + var(--dx) * .72),calc(-50% + var(--dy) * .72 - 10px)) rotate(var(--mid)) scale(1);opacity:1}
-  100% {transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy) + 32px)) rotate(var(--finish)) scale(.76);opacity:0}
-}
 @media (prefers-reduced-motion:reduce){.bamboo-burst {display:none}}
 </style></head>
 <body><header class="masthead" id="top"><div class="bar"><a class="brand" href="#top">Pagrysha</a><nav class="nav" aria-label="Навигация"><a class="how" href="#join">Как зайти?</a><a href="map.html" class="map">Карта мира ↗</a></nav></div><section class="hero" aria-labelledby="site-title">
@@ -30,25 +24,52 @@
 'use strict';
 (()=>{const address=document.getElementById('address'),button=document.getElementById('copy'),message=document.getElementById('response');let timer;button.onclick=async()=>{clearTimeout(timer);let ok=false;try{await navigator.clipboard.writeText(address.textContent);ok=true}catch{}if(!ok){const t=document.createElement('textarea');t.value=address.textContent;t.style.cssText='position:fixed;left:-200vw;top:0';document.body.append(t);t.select();try{ok=document.execCommand('copy')}catch{}t.remove();button.focus()}message.textContent=ok?'Адрес скопирован.':'Выдели адрес и скопируй его вручную.';if(!ok){const r=document.createRange();r.selectNodeContents(address);const s=getSelection();s.removeAllRanges();s.addRange(r)}timer=setTimeout(()=>message.textContent='',3600)}})();
 
-(()=>{const button=document.getElementById('copy'),source=document.getElementById('bamboo-pixel'),reduced=matchMedia('(prefers-reduced-motion: reduce)');let active=null,cleanup=0;
+(()=>{const button=document.getElementById('copy'),source=document.getElementById('bamboo-pixel'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let layer=null,frame=0,particles=[];
+const rand=(lo,hi)=>lo+(hi-lo)*Math.random(),TAU=Math.PI*2;
+function clearBurst(){
+  if(frame)cancelAnimationFrame(frame);frame=0;
+  if(layer)layer.remove();layer=null;particles=[];
+}
+function paint(p,t){
+  // Analytic flight with linear air resistance, in CSS pixels and seconds.
+  const decay=Math.exp(-p.drag*t),travel=(1-decay)/p.drag;
+  const x=p.vx*travel,y=p.vy*travel+p.g/p.drag*(t-travel);
+  const rotate=p.angle+p.spin*(1-Math.exp(-.45*t))/.45;
+  const fade=Math.max(0,Math.min(1,(p.life-t)/(p.life*.29)));
+  p.el.style.transform='translate3d('+x.toFixed(2)+'px,'+y.toFixed(2)+'px,0) translate(-50%,-50%) rotate('+rotate.toFixed(2)+'deg)';
+  p.el.style.opacity=(fade*fade*(3-2*fade)).toFixed(3);
+  return t<p.life;
+}
+function tick(now){
+  frame=0;
+  particles=particles.filter(p=>{
+    if(paint(p,Math.max(0,(now-p.born)/1000)))return true;
+    p.el.remove();return false;
+  });
+  if(particles.length)frame=requestAnimationFrame(tick);
+  else clearBurst();
+}
 button.addEventListener('click',()=>{
   if(reduced.matches||!source)return;
-  if(active)active.remove();clearTimeout(cleanup);
-  const a=button.getBoundingClientRect(),layer=document.createElement('div');layer.className='bamboo-burst';layer.setAttribute('aria-hidden','true');
-  const small=innerWidth<600,count=small?9:12,PI2=Math.PI*2;
-  for(let i=0;i<count;i++){
-    const angle=(i/count)*PI2+(Math.random()-.5)*.24,dx=Math.cos(angle),dy=Math.sin(angle);
-    const edge=Math.min((a.width/2+12)/Math.max(Math.abs(dx),.001),(a.height/2+12)/Math.max(Math.abs(dy),.001));
-    const distance=(small?62:90)+Math.random()*(small?43:60);
-    const rotation=Math.round(angle*180/Math.PI+90),spin=(i%2?-1:1)*(75+Math.round(Math.random()*90));
-    const p=document.createElement('span');p.className='bamboo-particle';p.style.left=(a.left+a.width/2+dx*edge)+'px';p.style.top=(a.top+a.height/2+dy*edge)+'px';
-    p.style.setProperty('--size',(i%3===0?48:32)+'px');p.style.setProperty('--dx',Math.round(dx*distance)+'px');p.style.setProperty('--dy',Math.round(dy*distance)+'px');
-    p.style.setProperty('--start',(rotation-spin*.18)+'deg');p.style.setProperty('--mid',(rotation+spin*.4)+'deg');p.style.setProperty('--finish',(rotation+spin)+'deg');
-    p.style.setProperty('--time',(620+Math.round(Math.random()*170))+'ms');p.style.setProperty('--delay',(i%3*13)+'ms');
-    p.append(source.content.cloneNode(true));layer.append(p);
+  if(!layer){layer=document.createElement('div');layer.className='bamboo-burst';layer.setAttribute('aria-hidden','true');document.body.append(layer)}
+  const a=button.getBoundingClientRect(),small=innerWidth<600,count=small?9:13,cap=small?27:39,phase=rand(0,TAU),now=performance.now();
+  // Rotate and jitter the full radial spray on every press; independently vary impulses.
+  const directions=Array.from({length:count},(_,i)=>phase+TAU*(i+rand(-.43,.43))/count);
+  while(particles.length+count>cap){particles.shift().el.remove()}
+  for(const angle of directions){
+    const dx=Math.cos(angle),dy=Math.sin(angle),speed=small?rand(175,325):rand(235,465);
+    const el=document.createElement('span');el.className='bamboo-particle';
+    el.style.left=(a.left+a.width/2+dx*(a.width/2+2)*rand(.82,1.08))+'px';
+    el.style.top=(a.top+a.height/2+dy*(a.height/2+7)*rand(.82,1.08))+'px';
+    el.style.setProperty('--size',rand(small?27:32,small?42:53).toFixed(1)+'px');
+    el.append(source.content.cloneNode(true));
+    const p={el,born:now,vx:dx*speed,vy:dy*speed,drag:rand(.8,1.6),g:small?rand(550,750):rand(680,900),angle:rand(-180,180),spin:rand(145,460)*(Math.random()<.5?-1:1),life:rand(.76,1.16)};
+    paint(p,0);particles.push(p);layer.append(el);
   }
-  document.body.append(layer);active=layer;cleanup=setTimeout(()=>{layer.remove();if(active===layer)active=null},950);
+  if(!frame)frame=requestAnimationFrame(tick);
 });
-reduced.addEventListener?.('change',()=>{if(reduced.matches&&active){active.remove();active=null;clearTimeout(cleanup)}});
+reduced.addEventListener?.('change',()=>{if(reduced.matches)clearBurst()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearBurst()});
 })();
 </script></body></html>
